@@ -1,0 +1,67 @@
+name: Sync Release from PlanCheck
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag from Gunbustercz/PlanCheck (e.g. v1.5.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate tag format
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid tag format: $TAG (expected vX.Y.Z)"
+            exit 1
+          fi
+
+      - name: Download release notes and update assets from PlanCheck
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p sync-assets
+          gh release view "$TAG" --repo Gunbustercz/PlanCheck --json name,body > release-meta.json
+          jq -r '.name' release-meta.json > release-title.txt
+          jq -r '.body' release-meta.json > release-body.md
+
+          gh release download "$TAG" \
+            --repo Gunbustercz/PlanCheck \
+            --dir sync-assets \
+            --pattern "latest.yml" \
+            --pattern "latest-linux.yml" \
+            --pattern "plancheck-setup-*.exe" \
+            --pattern "plancheck-setup-*.exe.blockmap" \
+            --pattern "plancheck-portable-safe-*.zip" \
+            --pattern "plancheck-portable-safe-*.zip.sha256" \
+            --pattern "plancheck-linux-*.AppImage"
+
+          ls -lh sync-assets/
+          test -s sync-assets/latest.yml
+          compgen -G "sync-assets/plancheck-setup-*.exe" >/dev/null
+          compgen -G "sync-assets/plancheck-portable-safe-*.zip" >/dev/null
+
+      - name: Publish update release to PlanCheck-Updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          TITLE="$(cat release-title.txt)"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes-file release-body.md --latest
+            gh release upload "$TAG" sync-assets/* --clobber
+          else
+            gh release create "$TAG" sync-assets/* \
+              --title "$TITLE" \
+              --notes-file release-body.md \
+              --latest
+          fi
