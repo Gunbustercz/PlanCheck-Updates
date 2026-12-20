@@ -43,12 +43,16 @@ jobs:
             --pattern "plancheck-setup-*.exe.blockmap" \
             --pattern "plancheck-portable-safe-*.zip" \
             --pattern "plancheck-portable-safe-*.zip.sha256" \
-            --pattern "plancheck-linux-*.AppImage"
+            --pattern "plancheck-linux-*.AppImage" \
+            --pattern "plancheck-linux-*.flatpak" \
+            --pattern "plancheck-linux-*.flatpak.sha256"
 
           ls -lh sync-assets/
           test -s sync-assets/latest.yml
           compgen -G "sync-assets/plancheck-setup-*.exe" >/dev/null
           compgen -G "sync-assets/plancheck-portable-safe-*.zip" >/dev/null
+          compgen -G "sync-assets/plancheck-linux-*.flatpak" >/dev/null
+          compgen -G "sync-assets/plancheck-linux-*.flatpak.sha256" >/dev/null
 
       - name: Publish update release to PlanCheck-Updates
         env:
