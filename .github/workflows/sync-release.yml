@@ -56,11 +56,12 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           TITLE="$(cat release-title.txt)"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "$TITLE" --notes-file release-body.md --latest
-            gh release upload "$TAG" sync-assets/* --clobber
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file release-body.md --latest
+            gh release upload "$TAG" sync-assets/* --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$TAG" sync-assets/* \
+              --repo "$GITHUB_REPOSITORY" \
               --title "$TITLE" \
               --notes-file release-body.md \
               --latest
