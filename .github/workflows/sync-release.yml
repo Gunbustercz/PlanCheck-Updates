@@ -4,9 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag from Gunbustercz/PlanCheck (e.g. v1.5.0)"
+        description: "Release tag from Gunbustercz/PlanCheck (e.g. v3.0.1)"
         required: true
         type: string
+      make_latest:
+        description: "Mark the synced release as Latest in PlanCheck-Updates"
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: write
@@ -49,8 +54,12 @@ jobs:
 
           ls -lh sync-assets/
           test -s sync-assets/latest.yml
+          test -s sync-assets/latest-linux.yml
           compgen -G "sync-assets/plancheck-setup-*.exe" >/dev/null
+          compgen -G "sync-assets/plancheck-setup-*.exe.blockmap" >/dev/null
           compgen -G "sync-assets/plancheck-portable-safe-*.zip" >/dev/null
+          compgen -G "sync-assets/plancheck-portable-safe-*.zip.sha256" >/dev/null
+          compgen -G "sync-assets/plancheck-linux-*.AppImage" >/dev/null
           compgen -G "sync-assets/plancheck-linux-*.flatpak" >/dev/null
           compgen -G "sync-assets/plancheck-linux-*.flatpak.sha256" >/dev/null
 
@@ -58,15 +67,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
+          MAKE_LATEST: ${{ inputs.make_latest }}
         run: |
           TITLE="$(cat release-title.txt)"
+          LATEST_FLAG="--latest=false"
+          if [ "$MAKE_LATEST" = "true" ]; then
+            LATEST_FLAG="--latest"
+          fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file release-body.md --latest
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file release-body.md "$LATEST_FLAG"
             gh release upload "$TAG" sync-assets/* --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$TAG" sync-assets/* \
               --repo "$GITHUB_REPOSITORY" \
               --title "$TITLE" \
               --notes-file release-body.md \
-              --latest
+              "$LATEST_FLAG"
           fi
