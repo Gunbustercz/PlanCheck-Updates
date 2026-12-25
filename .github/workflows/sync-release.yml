@@ -34,34 +34,47 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
+          VERSION="${TAG#v}"
           mkdir -p sync-assets
           gh release view "$TAG" --repo Gunbustercz/PlanCheck --json name,body > release-meta.json
-          jq -r '.name' release-meta.json > release-title.txt
-          jq -r '.body' release-meta.json > release-body.md
+          TITLE="$(jq -r '.name // empty' release-meta.json)"
+          if [ -z "$TITLE" ]; then
+            TITLE="PlanCheck $VERSION"
+          fi
+          printf '%s' "$TITLE" > release-title.txt
+          jq -r '.body // empty' release-meta.json > release-body.md
 
           gh release download "$TAG" \
             --repo Gunbustercz/PlanCheck \
             --dir sync-assets \
             --pattern "latest.yml" \
             --pattern "latest-linux.yml" \
-            --pattern "plancheck-setup-*.exe" \
-            --pattern "plancheck-setup-*.exe.blockmap" \
-            --pattern "plancheck-portable-safe-*.zip" \
-            --pattern "plancheck-portable-safe-*.zip.sha256" \
-            --pattern "plancheck-linux-*.AppImage" \
-            --pattern "plancheck-linux-*.flatpak" \
-            --pattern "plancheck-linux-*.flatpak.sha256"
+            --pattern "plancheck-setup-${VERSION}.exe" \
+            --pattern "plancheck-setup-${VERSION}.exe.blockmap" \
+            --pattern "plancheck-portable-safe-${VERSION}.zip" \
+            --pattern "plancheck-portable-safe-${VERSION}.zip.sha256" \
+            --pattern "plancheck-linux-${VERSION}.AppImage" \
+            --pattern "plancheck-linux-${VERSION}.flatpak" \
+            --pattern "plancheck-linux-${VERSION}.flatpak.sha256"
 
           ls -lh sync-assets/
           test -s sync-assets/latest.yml
           test -s sync-assets/latest-linux.yml
-          compgen -G "sync-assets/plancheck-setup-*.exe" >/dev/null
-          compgen -G "sync-assets/plancheck-setup-*.exe.blockmap" >/dev/null
-          compgen -G "sync-assets/plancheck-portable-safe-*.zip" >/dev/null
-          compgen -G "sync-assets/plancheck-portable-safe-*.zip.sha256" >/dev/null
-          compgen -G "sync-assets/plancheck-linux-*.AppImage" >/dev/null
-          compgen -G "sync-assets/plancheck-linux-*.flatpak" >/dev/null
-          compgen -G "sync-assets/plancheck-linux-*.flatpak.sha256" >/dev/null
+          grep -qE "^version: ['\"]?${VERSION}['\"]?$" sync-assets/latest.yml
+          grep -qE "^version: ['\"]?${VERSION}['\"]?$" sync-assets/latest-linux.yml
+          test -s "sync-assets/plancheck-setup-${VERSION}.exe"
+          test -s "sync-assets/plancheck-setup-${VERSION}.exe.blockmap"
+          test -s "sync-assets/plancheck-portable-safe-${VERSION}.zip"
+          test -s "sync-assets/plancheck-portable-safe-${VERSION}.zip.sha256"
+          test -s "sync-assets/plancheck-linux-${VERSION}.AppImage"
+          test -s "sync-assets/plancheck-linux-${VERSION}.flatpak"
+          test -s "sync-assets/plancheck-linux-${VERSION}.flatpak.sha256"
+          EXPECTED_ZIP_SHA="$(awk '{print $1}' "sync-assets/plancheck-portable-safe-${VERSION}.zip.sha256")"
+          ACTUAL_ZIP_SHA="$(sha256sum "sync-assets/plancheck-portable-safe-${VERSION}.zip" | awk '{print $1}')"
+          test "$EXPECTED_ZIP_SHA" = "$ACTUAL_ZIP_SHA"
+          EXPECTED_FLATPAK_SHA="$(awk '{print $1}' "sync-assets/plancheck-linux-${VERSION}.flatpak.sha256")"
+          ACTUAL_FLATPAK_SHA="$(sha256sum "sync-assets/plancheck-linux-${VERSION}.flatpak" | awk '{print $1}')"
+          test "$EXPECTED_FLATPAK_SHA" = "$ACTUAL_FLATPAK_SHA"
 
       - name: Publish update release to PlanCheck-Updates
         env:
